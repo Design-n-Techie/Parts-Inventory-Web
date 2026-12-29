@@ -72,9 +72,9 @@
           <span>Export CSV</span>
         </button>
 
-        <button id="btn-reset-demo" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 transition cursor-pointer" title="Reset inventory to demo sample data">
-          <i class="fa-solid fa-rotate-left"></i>
-          <span class="hidden sm:inline">Reset Demo</span>
+        <button id="btn-reset-demo" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 transition cursor-pointer" title="Clear all components from local inventory">
+          <i class="fa-solid fa-trash-can"></i>
+          <span class="hidden sm:inline">Clear All</span>
         </button>
 
         <button id="btn-add-part" type="button" class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/20 transition cursor-pointer">
@@ -562,116 +562,7 @@
       'Uncategorized'
     ];
 
-    const DEMO_DATA = [
-      {
-        Part_ID: 'CMP-0001',
-        Category: 'Resistor',
-        Value_or_Part_Number: '10k',
-        Package_Footprint: '0603',
-        Description: '1/10W 1% Thick Film Resistor',
-        Qty: 100,
-        Min_Qty_Alert: 20,
-        Location: 'B1-A1',
-        Condition: 'New',
-        Source: 'Purchased - Local',
-        Unit_Price_INR: 0.50,
-        Project_Reserved: '',
-        Datasheet_URL: 'https://example.com/datasheet',
-        Notes: 'Standard pull-up/down',
-        Remarks: 'Cut-tape strip stored in ziplock',
-        Photo: ''
-      },
-      {
-        Part_ID: 'CMP-0002',
-        Category: 'Capacitor',
-        Value_or_Part_Number: '100nF',
-        Package_Footprint: '0603',
-        Description: '50V X7R Ceramic Decoupling Cap',
-        Qty: 85,
-        Min_Qty_Alert: 20,
-        Location: 'B1-A2',
-        Condition: 'New',
-        Source: 'Purchased - DigiKey',
-        Unit_Price_INR: 1.20,
-        Project_Reserved: '',
-        Datasheet_URL: '',
-        Notes: '',
-        Remarks: '',
-        Photo: ''
-      },
-      {
-        Part_ID: 'CMP-0003',
-        Category: 'IC',
-        Value_or_Part_Number: 'TS3DV642',
-        Package_Footprint: 'WQFN-42',
-        Description: 'HDMI 2:1 High-Speed Switch IC',
-        Qty: 2,
-        Min_Qty_Alert: 1,
-        Location: 'ESD-01',
-        Condition: 'New',
-        Source: 'Purchased - DigiKey',
-        Unit_Price_INR: 320.00,
-        Project_Reserved: 'HDMI Switcher',
-        Datasheet_URL: 'https://www.ti.com/lit/ds/symlink/ts3dv642.pdf',
-        Notes: 'Keep in anti-static bag',
-        Remarks: 'Reserved for rev-B HDMI switcher PCB',
-        Photo: ''
-      },
-      {
-        Part_ID: 'CMP-0004',
-        Category: 'MOSFET',
-        Value_or_Part_Number: 'IRLZ44N',
-        Package_Footprint: 'TO-220',
-        Description: 'Logic-Level N-Channel MOSFET 55V 47A',
-        Qty: 4,
-        Min_Qty_Alert: 2,
-        Location: 'B2-B1',
-        Condition: 'Salvaged - Tested',
-        Source: 'Scrap Machine',
-        Unit_Price_INR: 0.00,
-        Project_Reserved: '',
-        Datasheet_URL: '',
-        Notes: 'Tested with multimeter diode mode',
-        Remarks: 'Leads cleaned and tinned',
-        Photo: ''
-      },
-      {
-        Part_ID: 'CMP-0005',
-        Category: 'Voltage Regulator',
-        Value_or_Part_Number: 'LM2596',
-        Package_Footprint: 'Module',
-        Description: 'DC-DC Buck Converter Adjustable',
-        Qty: 3,
-        Min_Qty_Alert: 1,
-        Location: 'B2-C2',
-        Condition: 'Salvaged - Untested',
-        Source: 'Scrap PSU',
-        Unit_Price_INR: 0.00,
-        Project_Reserved: '',
-        Datasheet_URL: '',
-        Notes: 'Verify output before connecting to board',
-        Remarks: 'Check trimmer pot for oxidation',
-        Photo: ''
-      },
-      {
-        Part_ID: 'CMP-0006',
-        Category: 'Connector',
-        Value_or_Part_Number: 'JST-XH 4-Pin',
-        Package_Footprint: 'Through-Hole',
-        Description: '2.5mm Pitch Vertical Male Header',
-        Qty: 15,
-        Min_Qty_Alert: 5,
-        Location: 'B3-A1',
-        Condition: 'New',
-        Source: 'Purchased - Online',
-        Unit_Price_INR: 4.00,
-        Project_Reserved: '',
-        Datasheet_URL: '',
-        Notes: '',
-        Remarks: '',
-        Photo: ''
-      }
-    ];
+    const DEMO_DATA = [];
 
     // =========================================================================
     // Application State
@@ -735,7 +626,7 @@
       } catch (err) {
         console.error('Failed to read localStorage:', err);
       }
-      inventory = DEMO_DATA.map(normalizeItem);
+      inventory = [];
       saveInventory();
     }
 
@@ -1782,15 +1673,15 @@
 
     document.getElementById('btn-reset-demo').addEventListener('click', () => {
       openConfirmModal(
-        'Reset to Demo Data?',
-        'This will replace your current local inventory with the 6 sample electronics components.',
+        'Clear All Components?',
+        'This will permanently remove all components from your local browser inventory.',
         () => {
-          inventory = DEMO_DATA.map(normalizeItem);
+          inventory = [];
           saveInventory();
           renderTable();
-          showToast('Reset inventory to demo sample data', 'info');
+          showToast('Cleared all components from local inventory', 'info');
         },
-        'Reset Data'
+        'Clear All'
       );
     });
 
