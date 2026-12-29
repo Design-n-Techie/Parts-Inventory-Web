@@ -1533,6 +1533,19 @@
         headers.forEach((h, idx) => {
           obj[h] = row[idx] !== undefined ? row[idx] : '';
         });
+        items.push(normalizeItem(obj));
+      }
+      return items;
+    }
+
+    // Add / Edit Modal event listeners
+    document.getElementById('btn-add-part').addEventListener('click', () => openPartModal(-1));
+    document.getElementById('btn-close-modal').addEventListener('click', closePartModal);
+    document.getElementById('btn-cancel-modal').addEventListener('click', closePartModal);
+    document.getElementById('part-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'part-modal') closePartModal();
+    });
+
     document.getElementById('part-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -1613,13 +1626,16 @@
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const compressed = await compressImageFile(file, 400, 0.75);
+        const sheetsUrl = getSheetsUrl();
+        // Use high quality when uploading to Google Drive; stay compact only for localStorage fallback
+        const compressed = sheetsUrl
+          ? await compressImageFile(file, 1600, 0.9)
+          : await compressImageFile(file, 400, 0.75);
         pendingPhotoDataUrl = compressed;
         document.getElementById('field-photo-url').value = '';
         updateModalPhotoPreview(compressed);
-        const sheetsUrl = getSheetsUrl();
         showToast(
-          sheetsUrl ? 'Photo ready — will upload to Drive on Save' : 'Photo attached & compressed locally',
+          sheetsUrl ? 'HD photo ready — will upload to Drive on Save' : 'Photo attached & compressed locally',
           'info'
         );
       } catch (err) {
