@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PartVault — Electronics Inventory Manager</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    /* Subtle custom scrollbars for dark workbench aesthetic */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <i class="fa-solid fa-microchip text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-white">PartVault <span class="text-xs font-mono font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full ml-1.5">LAB INVENTORY</span></h1>
+          <p class="text-xs text-slate-400">Track purchased stock &amp; salvaged scrap components • Auto-saved locally</p>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-manage-categories" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">
+          <i class="fa-solid fa-tags text-indigo-400"></i>
+          <span>Categories</span>
+        </button>
+
+        <button id="btn-sheets-sync" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer" title="Connect or sync with Google Sheets">
+          <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>
+          <span class="hidden sm:inline">Sheets Sync</span>
+        </button>
+
+        <button id="btn-import-csv" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">
+          <i class="fa-solid fa-file-import text-sky-400"></i>
+          <span>Import CSV</span>
+        </button>
+        <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+
+        <button id="btn-export-csv" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">
+          <i class="fa-solid fa-file-export text-emerald-400"></i>
+          <span>Export CSV</span>
+        </button>
+
+        <button id="btn-reset-demo" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 transition cursor-pointer" title="Reset inventory to demo sample data">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden sm:inline">Reset Demo</span>
+        </button>
+
+        <button id="btn-add-part" type="button" class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/20 transition cursor-pointer">
+          <i class="fa-solid fa-plus"></i>
+          <span>Add Component</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Summary Cards -->
+    <section aria-label="Inventory Summary Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Unique Parts</span>
+          <i class="fa-solid fa-layer-group text-slate-500"></i>
+        </div>
+        <div id="kpi-unique-parts" class="mt-2 text-2xl font-bold font-mono text-white">0</div>
+        <div class="mt-1 text-[11px] text-slate-500">Distinct SKUs logged</div>
+      </div>
+
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Total Stock Units</span>
+          <i class="fa-solid fa-cubes text-sky-400/80"></i>
+        </div>
+        <div id="kpi-total-units" class="mt-2 text-2xl font-bold font-mono text-sky-300">0</div>
+        <div class="mt-1 text-[11px] text-slate-500">Across all bins</div>
+      </div>
+
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Low Stock Alerts</span>
+          <i class="fa-solid fa-triangle-exclamation text-rose-400/90"></i>
+        </div>
+        <div id="kpi-low-stock" class="mt-2 text-2xl font-bold font-mono text-rose-400">0</div>
+        <div class="mt-1 text-[11px] text-slate-500">Qty &le; Min Alert</div>
+      </div>
+
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Salvaged / Untested</span>
+          <i class="fa-solid fa-recycle text-amber-400/90"></i>
+        </div>
+        <div id="kpi-salvaged" class="mt-2 text-2xl font-bold font-mono text-amber-300">0</div>
+        <div class="mt-1 text-[11px] text-slate-500"><span id="kpi-untested-sub">0</span> need testing</div>
+      </div>
+
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-4 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Inventory Value</span>
+          <i class="fa-solid fa-indian-rupee-sign text-emerald-400/90"></i>
+        </div>
+        <div id="kpi-total-value" class="mt-2 text-2xl font-bold font-mono text-emerald-400">₹0.00</div>
+        <div class="mt-1 text-[11px] text-slate-500">Estimated total (INR)</div>
+      </div>
+    </section>
+
+    <!-- Search, Filter & Controls Bar -->
+    <section class="rounded-xl bg-slate-900/70 border border-slate-800 p-4 space-y-3">
+      <div class="flex flex-col lg:flex-row gap-3 lg:items-center">
+        <!-- Live Search -->
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search Part ID, value, package, location, project, notes, or remarks..."
+            class="w-full pl-10 pr-9 py-2.5 rounded-lg bg-slate-950 border border-slate-700/80 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition"
+          />
+          <button id="btn-clear-search" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs cursor-pointer" title="Clear search">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Dropdown Filters -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+          <select id="filter-category" class="flex-1 sm:flex-none px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700/80 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+            <option value="">All Categories</option>
+          </select>
+
+          <select id="filter-condition" class="flex-1 sm:flex-none px-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700/80 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+            <option value="">All Conditions</option>
+            <option value="New">New</option>
+            <option value="Salvaged - Tested">Salvaged - Tested</option>
+            <option value="Salvaged - Untested">Salvaged - Untested</option>
+            <option value="Damaged">Damaged</option>
+          </select>
+
+          <button id="btn-filter-low-stock" type="button" data-active="false" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-700/80 bg-slate-950 text-sm font-medium text-slate-300 hover:border-rose-500/50 hover:text-rose-300 transition whitespace-nowrap cursor-pointer">
+            <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+            <span>Low Stock</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1">
+        <div class="flex items-center gap-3">
+          <span id="results-count">Showing 0 of 0 components</span>
+          <button id="btn-clear-filters" type="button" class="text-emerald-400 hover:text-emerald-300 hidden cursor-pointer">Clear all filters</button>
+        </div>
+
+        <!-- View Style Switcher -->
+        <div class="inline-flex items-center rounded-lg bg-slate-950 border border-slate-700/80 p-0.5" role="group" aria-label="View style">
+          <button id="btn-view-table" type="button" data-view="table" class="view-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer" title="Table View">
+            <i class="fa-solid fa-table-list"></i>
+            <span class="hidden sm:inline">Table</span>
+          </button>
+          <button id="btn-view-grid" type="button" data-view="grid" class="view-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer" title="Card Grid View">
+            <i class="fa-solid fa-grip"></i>
+            <span class="hidden sm:inline">Cards</span>
+          </button>
+          <button id="btn-view-compact" type="button" data-view="compact" class="view-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer" title="Compact List View">
+            <i class="fa-solid fa-bars"></i>
+            <span class="hidden sm:inline">Compact</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Inventory Display (Table / Card Grid / Compact List) -->
+    <section class="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden shadow-lg shadow-black/20">
+      <div id="table-view-container" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[1050px]">
+          <thead>
+            <tr class="bg-slate-900 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 font-semibold select-none">
+              <th data-sort="Part_ID" class="sort-header px-4 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Part ID <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Category" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Category <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Value_or_Part_Number" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Value / Part # <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Package_Footprint" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Package <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Qty" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap text-center">
+                Qty <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Location" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Location <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Condition" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Condition <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Unit_Price_INR" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap text-right">
+                Unit (₹) <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th data-sort="Project_Reserved" class="sort-header px-3 py-3.5 cursor-pointer hover:text-white transition whitespace-nowrap">
+                Project / Source <i class="fa-solid fa-sort ml-1 text-slate-600"></i>
+              </th>
+              <th class="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventory-tbody" class="divide-y divide-slate-800/70 text-sm">
+            <!-- Rows injected dynamically by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Card Grid View -->
+      <div id="grid-view-container" class="hidden p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <!-- Cards injected dynamically by JavaScript -->
+      </div>
+
+      <!-- Compact List View -->
+      <div id="compact-view-container" class="hidden divide-y divide-slate-800/70">
+        <!-- Compact rows injected dynamically by JavaScript -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden py-16 px-4 text-center">
+        <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-500">
+          <i class="fa-solid fa-box-open text-xl"></i>
+        </div>
+        <h3 class="text-base font-medium text-slate-200">No matching components found</h3>
+        <p class="text-sm text-slate-400 mt-1">Try adjusting your search query or filters, or add a new component to your inventory.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Component Modal -->
+  <div id="part-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div>
+          <h2 id="modal-title" class="text-lg font-semibold text-white">Add Component</h2>
+          <p class="text-xs text-slate-400 mt-0.5">All 14 inventory columns saved automatically to local storage.</p>
+        </div>
+        <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="part-form" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="edit-index" value="-1" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-part-id">Part ID <span class="text-rose-400">*</span></label>
+            <input id="field-part-id" required type="text" placeholder="CMP-0007" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-category">Category <span class="text-rose-400">*</span></label>
+            <div class="flex gap-1.5">
+              <select id="field-category" required class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none"></select>
+              <button id="btn-quick-add-cat" type="button" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-400 text-xs transition cursor-pointer" title="Add Custom Category">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-value">Value / Part Number <span class="text-rose-400">*</span></label>
+            <input id="field-value" required type="text" placeholder="10k or LM358" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-package">Package / Footprint</label>
+            <input id="field-package" type="text" placeholder="0603, TO-220, Module" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-description">Description</label>
+            <input id="field-description" type="text" placeholder="Short technical description..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-qty">Qty <span class="text-rose-400">*</span></label>
+            <input id="field-qty" required type="number" min="0" step="1" value="1" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-min-qty">Min Qty Alert</label>
+            <input id="field-min-qty" type="number" min="0" step="1" value="5" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-location">Location (Bin)</label>
+            <input id="field-location" type="text" placeholder="B1-A1 / ESD-02" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-price">Unit Price (₹)</label>
+            <input id="field-price" type="number" min="0" step="0.01" value="0.00" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-condition">Condition</label>
+            <select id="field-condition" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none">
+              <option value="New">New</option>
+              <option value="Salvaged - Tested">Salvaged - Tested</option>
+              <option value="Salvaged - Untested">Salvaged - Untested</option>
+              <option value="Damaged">Damaged</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-source">Source</label>
+            <input id="field-source" type="text" placeholder="Purchased - DigiKey / Scrap PSU" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-project">Project Reserved</label>
+            <input id="field-project" type="text" placeholder="Optional project name" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-datasheet">Datasheet URL</label>
+            <input id="field-datasheet" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-notes">Notes</label>
+            <input id="field-notes" type="text" placeholder="Testing notes, storage tips..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <!-- Remarks & Component Photo -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1" for="field-remarks">Remarks</label>
+            <textarea id="field-remarks" rows="3" placeholder="Detailed inspection remarks, provenance, or repair notes..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none resize-none"></textarea>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-300">Component Photo</label>
+            <div class="flex items-start gap-3">
+              <div id="photo-preview-box" class="w-20 h-20 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                <i id="photo-preview-placeholder" class="fa-solid fa-image text-slate-600 text-xl"></i>
+                <img id="photo-preview-img" src="" alt="Preview" class="hidden w-full h-full object-cover" />
+              </div>
+              <div class="flex-1 space-y-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button id="btn-upload-photo" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition cursor-pointer">
+                    <i class="fa-solid fa-upload text-emerald-400"></i>
+                    <span>Upload Image</span>
+                  </button>
+                  <button id="btn-remove-photo" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-xs font-medium text-rose-300 transition cursor-pointer">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Remove</span>
+                  </button>
+                  <input id="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                </div>
+                <input id="field-photo-url" type="url" placeholder="Or paste image URL (https://...)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+                <p class="text-[10px] text-slate-500">Uploads are auto-resized (~400px JPEG) for local storage.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+          <button id="btn-cancel-modal" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/20 transition cursor-pointer">
+            Save Component
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Modal (replaces native confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-semibold text-white">Confirm Action</h3>
+          <p id="confirm-message" class="text-sm text-slate-400 mt-1">Are you sure?</p>
+        </div>
+      </div>
+      <div id="confirm-extra-actions" class="hidden flex-col sm:flex-row gap-2 pt-2"></div>
+      <div id="confirm-default-actions" class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">Cancel</button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="lightbox-modal" class="fixed inset-0 z-[55] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="relative max-w-xl w-full bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div class="min-w-0">
+          <h3 id="lightbox-title" class="text-sm font-semibold text-white truncate">Component Photo</h3>
+          <p id="lightbox-subtitle" class="text-xs text-slate-400 truncate"></p>
+        </div>
+        <button id="btn-close-lightbox" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="bg-slate-950 flex items-center justify-center p-4 max-h-[70vh] overflow-hidden">
+        <img id="lightbox-img" src="" alt="Component full view" class="max-w-full max-h-[62vh] object-contain rounded-lg" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Custom Categories Modal -->
+  <div id="categories-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Manage Categories</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Add, rename, or remove categories. Renaming updates all matching parts.</p>
+        </div>
+        <button id="btn-close-categories" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4 overflow-y-auto">
+        <form id="add-category-form" class="flex gap-2">
+          <input id="new-category-input" type="text" required placeholder="New category name (e.g. RF Module)" class="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+            <i class="fa-solid fa-plus mr-1"></i>Add
+          </button>
+        </form>
+        <ul id="categories-list" class="divide-y divide-slate-800 border border-slate-800 rounded-xl overflow-hidden bg-slate-950/60">
+          <!-- Rendered dynamically -->
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Sync Modal -->
+  <div id="sheets-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-lg flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Google Sheets Sync</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Store and sync your inventory in a Google Sheet via Apps Script.</p>
+        </div>
+        <button id="btn-close-sheets" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1" for="sheets-url-input">Apps Script Web App URL</label>
+          <input id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
+          <p class="text-[11px] text-slate-500 mt-1">Deploy your sheet's Apps Script as a Web App with access set to <span class="text-slate-300">Anyone</span>.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button id="btn-sheets-save-url" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200 transition cursor-pointer">
+            Save URL
+          </button>
+          <button id="btn-sheets-pull" type="button" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-semibold text-white transition cursor-pointer">
+            <i class="fa-solid fa-cloud-arrow-down mr-1.5"></i>Pull from Sheet
+          </button>
+          <button id="btn-sheets-push" type="button" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-sm font-semibold text-slate-950 transition cursor-pointer">
+            <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Push to Sheet
+          </button>
+        </div>
+
+        <div id="sheets-sync-status" class="text-xs text-slate-400 pt-2 border-t border-slate-800">
+          Status: Not synced yet.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Constants & Schema (14 Original Columns + Remarks & Photo_URL)
+    // =========================================================================
+    const STORAGE_KEY = 'partvault_electronics_inventory_v1';
+    const CATEGORIES_STORAGE_KEY = 'partvault_custom_categories_v1';
+    const VIEW_STORAGE_KEY = 'partvault_view_style_v1';
+    const SHEETS_URL_STORAGE_KEY = 'partvault_sheets_webapp_url_v1';
+        Category: 'Resistor',
+        Value_or_Part_Number: '10k',
+        Package_Footprint: '0603',
+        Description: '1/10W 1% Thick Film Resistor',
+        Qty: 100,
+        Min_Qty_Alert: 20,
+        Location: 'B1-A1',
+        Condition: 'New',
+        Source: 'Purchased - Local',
+        Unit_Price_INR: 0.50,
+        Project_Reserved: '',
+        Datasheet_URL: 'https://example.com/datasheet',
+        Notes: 'Standard pull-up/down',
+        Remarks: 'Cut-tape strip stored in ziplock',
+        Photo: ''
+      },
+      {
+        Part_ID: 'CMP-0002',
+        Category: 'Capacitor',
+        Value_or_Part_Number: '100nF',
+        Package_Footprint: '0603',
+        Description: '50V X7R Ceramic Decoupling Cap',
+        Qty: 85,
+        Min_Qty_Alert: 20,
+        Location: 'B1-A2',
+        Condition: 'New',
+        Source: 'Purchased - DigiKey',
+        Unit_Price_INR: 1.20,
+        Project_Reserved: '',
+        Datasheet_URL: '',
+        Notes: '',
+        Remarks: '',
+        Photo: ''
+      },
+      {
+        Part_ID: 'CMP-0003',
+        Category: 'IC',
+        Value_or_Part_Number: 'TS3DV642',
+        Package_Footprint: 'WQFN-42',
+        Description: 'HDMI 2:1 High-Speed Switch IC',
+        Qty: 2,
+        Min_Qty_Alert: 1,
+        Location: 'ESD-01',
+        Condition: 'New',
+        Source: 'Purchased - DigiKey',
+        Unit_Price_INR: 320.00,
+        Project_Reserved: 'HDMI Switcher',
+        Datasheet_URL: 'https://www.ti.com/lit/ds/symlink/ts3dv642.pdf',
+        Notes: 'Keep in anti-static bag',
+        Remarks: 'Reserved for rev-B HDMI switcher PCB',
+        Photo: ''
+      },
+      {
+        Part_ID: 'CMP-0004',
+        Category: 'MOSFET',
+        Value_or_Part_Number: 'IRLZ44N',
+        Package_Footprint: 'TO-220',
+        Description: 'Logic-Level N-Channel MOSFET 55V 47A',
+        Qty: 4,
+        Min_Qty_Alert: 2,
+        Location: 'B2-B1',
+        Condition: 'Salvaged - Tested',
+        Source: 'Scrap Machine',
+        Unit_Price_INR: 0.00,
+        Project_Reserved: '',
+        Datasheet_URL: '',
+        Notes: 'Tested with multimeter diode mode',
+        Remarks: 'Leads cleaned and tinned',
+        Photo: ''
+      },
+      {
+        Part_ID: 'CMP-0005',
+        Category: 'Voltage Regulator',
+        Value_or_Part_Number: 'LM2596',
+        Package_Footprint: 'Module',
+        Description: 'DC-DC Buck Converter Adjustable',
+        Qty: 3,
+        Min_Qty_Alert: 1,
+        Location: 'B2-C2',
+        Condition: 'Salvaged - Untested',
+        Source: 'Scrap PSU',
+        Unit_Price_INR: 0.00,
+        Project_Reserved: '',
+        Datasheet_URL: '',
+        Notes: 'Verify output before connecting to board',
+        Remarks: 'Check trimmer pot for oxidation',
+        Photo: ''
+      },
+      {
+        Part_ID: 'CMP-0006',
+        Category: 'Connector',
+        Value_or_Part_Number: 'JST-XH 4-Pin',
+        Package_Footprint: 'Through-Hole',
+        Description: '2.5mm Pitch Vertical Male Header',
+        Qty: 15,
+        Min_Qty_Alert: 5,
+        Location: 'B3-A1',
+        Condition: 'New',
+        Source: 'Purchased - Online',
+        Unit_Price_INR: 4.00,
+        Project_Reserved: '',
+        Datasheet_URL: '',
+        Notes: '',
+        Remarks: '',
+        Photo: ''
+      }
+    ];
+
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    let inventory = [];
+    let categories = [];
+    let currentModalPhoto = '';
+    let viewStyle = localStorage.getItem(VIEW_STORAGE_KEY) || 'table';
+    let sortState = { key: 'Part_ID', dir: 'asc' };
+    let lowStockOnly = false;
+    let pendingConfirmCallback = null;
+
+    // =========================================================================
+    // Storage & Helpers
+    // =========================================================================
+    function loadCategories() {
+      try {
+        const raw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            categories = [...new Set(parsed.map((c) => String(c).trim()).filter(Boolean))];
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to read categories from localStorage:', err);
+      }
+      categories = [...DEFAULT_CATEGORIES];
+      saveCategories();
+    }
+
+    function saveCategories() {
+      try {
+        localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
+      } catch (err) {
+        console.error('Failed to save categories:', err);
+      }
+    }
+
+    function ensureCategoryExists(catName) {
+      const trimmed = String(catName || '').trim();
+      if (!trimmed) return;
+      if (!categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+        categories.push(trimmed);
+        saveCategories();
+      }
+    }
+
+    function loadInventory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            inventory = parsed.map(normalizeItem);
+            inventory.forEach((item) => ensureCategoryExists(item.Category));
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to read localStorage:', err);
+      }
+      inventory = DEMO_DATA.map(normalizeItem);
+      saveInventory();
+    }
+
+    function saveInventory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
+      } catch (err) {
+        console.error('Failed to save to localStorage:', err);
+        showToast('Storage quota exceeded — try removing large photos', 'error');
+      }
+    }
+
+    function normalizeItem(item) {
+      return {
+        Part_ID: String(item.Part_ID || '').trim(),
+        Category: String(item.Category || '').trim(),
+        Value_or_Part_Number: String(item.Value_or_Part_Number || '').trim(),
+        Package_Footprint: String(item.Package_Footprint || '').trim(),
+        Description: String(item.Description || '').trim(),
+        Qty: Math.max(0, parseInt(item.Qty, 10) || 0),
+        Min_Qty_Alert: Math.max(0, parseInt(item.Min_Qty_Alert, 10) || 0),
+        Location: String(item.Location || '').trim(),
+        Condition: String(item.Condition || 'New').trim(),
+        Source: String(item.Source || '').trim(),
+        Unit_Price_INR: Math.max(0, parseFloat(item.Unit_Price_INR) || 0),
+        Project_Reserved: String(item.Project_Reserved || '').trim(),
+        Datasheet_URL: String(item.Datasheet_URL || '').trim(),
+        Notes: String(item.Notes || '').trim(),
+        Remarks: String(item.Remarks || '').trim(),
+        Photo: String(item.Photo || item.Photo_URL || '').trim()
+      };
+    }
+
+    function compressImageFile(file, maxSize = 400, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+              if (width > height) {
+                height = Math.round((height * maxSize) / width);
+                width = maxSize;
+              } else {
+                width = Math.round((width * maxSize) / height);
+                height = maxSize;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateModalPhotoPreview(src) {
+      currentModalPhoto = src || '';
+      const img = document.getElementById('photo-preview-img');
+      const placeholder = document.getElementById('photo-preview-placeholder');
+      const removeBtn = document.getElementById('btn-remove-photo');
+      if (currentModalPhoto) {
+        img.src = currentModalPhoto;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        removeBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        removeBtn.classList.add('hidden');
+      }
+    }
+
+    function openLightbox(src, title, subtitle) {
+      if (!src) return;
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-title').textContent = title || 'Component Photo';
+      document.getElementById('lightbox-subtitle').textContent = subtitle || '';
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('lightbox-img').src = '';
+    }
+
+    function suggestNextPartId() {
+      let maxNum = 0;
+      inventory.forEach((item) => {
+        const match = /^CMP-(\d+)$/i.exec(item.Part_ID);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return `CMP-${String(maxNum + 1).padStart(4, '0')}`;
+    }
+
+    function formatINR(value) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value || 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getConditionBadge(condition) {
+      const c = (condition || '').toLowerCase();
+      if (c === 'new') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>New</span>`;
+      }
+      if (c.includes('tested') && !c.includes('untested')) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-sky-500/10 text-sky-300 border border-sky-500/25"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Salvaged - Tested</span>`;
+      }
+      if (c.includes('untested')) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Salvaged - Untested</span>`;
+      }
+      if (c.includes('damaged')) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-300 border border-rose-500/25"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Damaged</span>`;
+      }
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(condition)}</span>`;
+    }
+
+    // =========================================================================
+    // Toast Notifications
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 border-emerald-500/40 text-emerald-200',
+        info: 'bg-slate-900 border-sky-500/40 text-sky-200',
+        warning: 'bg-slate-900 border-amber-500/40 text-amber-200',
+        error: 'bg-slate-900 border-rose-500/40 text-rose-200'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        info: 'fa-circle-info text-sky-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-sm transition-all duration-300 opacity-0 translate-y-2 ${styles[type] || styles.success}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.success}"></i><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // Custom Confirmation Dialog (Never uses native alert/confirm)
+    // =========================================================================
+    function openConfirmModal(title, message, onConfirm, confirmLabel = 'Confirm') {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('btn-confirm-ok').textContent = confirmLabel;
+      document.getElementById('confirm-default-actions').classList.remove('hidden');
+      document.getElementById('confirm-extra-actions').classList.add('hidden');
+      pendingConfirmCallback = onConfirm;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openImportChoiceModal(count, onMerge, onReplace) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = 'Import CSV Data';
+      document.getElementById('confirm-message').textContent = `Found ${count} valid component row(s). Would you like to merge them into your current inventory or replace everything?`;
+      document.getElementById('confirm-default-actions').classList.add('hidden');
+      const extra = document.getElementById('confirm-extra-actions');
+      extra.classList.remove('hidden');
+      extra.classList.add('flex');
+      extra.innerHTML = `
+        <button id="btn-import-cancel" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">Cancel</button>
+        <button id="btn-import-merge" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">Merge</button>
+        <button id="btn-import-replace" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">Replace All</button>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('btn-import-cancel').onclick = closeConfirmModal;
+      document.getElementById('btn-import-merge').onclick = () => { closeConfirmModal(); onMerge(); };
+      document.getElementById('btn-import-replace').onclick = () => { closeConfirmModal(); onReplace(); };
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmCallback = null;
+    }
+
+    // =========================================================================
+    // Rendering: KPIs, Filters & Table
+    // =========================================================================
+    function renderKPIs() {
+      const uniqueParts = inventory.length;
+      let totalUnits = 0;
+      let lowStockCount = 0;
+      let salvagedCount = 0;
+      let untestedCount = 0;
+      let totalValue = 0;
+
+      inventory.forEach((item) => {
+        const qty = Number(item.Qty) || 0;
+        const minAlert = Number(item.Min_Qty_Alert) || 0;
+        const price = Number(item.Unit_Price_INR) || 0;
+        totalUnits += qty;
+        totalValue += qty * price;
+        if (qty <= minAlert) lowStockCount++;
+        const cond = (item.Condition || '').toLowerCase();
+        if (cond.includes('salvaged')) salvagedCount++;
+        if (cond.includes('untested')) untestedCount++;
+      });
+
+      document.getElementById('kpi-unique-parts').textContent = uniqueParts.toLocaleString('en-IN');
+      document.getElementById('kpi-total-units').textContent = totalUnits.toLocaleString('en-IN');
+      document.getElementById('kpi-low-stock').textContent = lowStockCount.toLocaleString('en-IN');
+      document.getElementById('kpi-salvaged').textContent = salvagedCount.toLocaleString('en-IN');
+      document.getElementById('kpi-untested-sub').textContent = untestedCount.toLocaleString('en-IN');
+      document.getElementById('kpi-total-value').textContent = formatINR(totalValue);
+    }
+
+    function updateCategoryDropdown() {
+      const filterSelect = document.getElementById('filter-category');
+      const modalSelect = document.getElementById('field-category');
+      const currentFilter = filterSelect.value;
+      const currentModal = modalSelect.value;
+
+      const sortedCats = [...categories].sort((a, b) => a.localeCompare(b));
+      filterSelect.innerHTML = `<option value="">All Categories</option>` +
+        sortedCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      modalSelect.innerHTML = sortedCats
+        .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      if (sortedCats.includes(currentFilter)) filterSelect.value = currentFilter;
+      if (sortedCats.includes(currentModal)) modalSelect.value = currentModal;
+    }
+
+    function renderSortIndicators() {
+      document.querySelectorAll('.sort-header').forEach((th) => {
+        const icon = th.querySelector('i');
+        if (!icon) return;
+        if (th.dataset.sort === sortState.key) {
+          icon.className = sortState.dir === 'asc'
+            ? 'fa-solid fa-sort-up ml-1 text-emerald-400'
+            : 'fa-solid fa-sort-down ml-1 text-emerald-400';
+        } else {
+          icon.className = 'fa-solid fa-sort ml-1 text-slate-600';
+        }
+      });
+    }
+
+    function getFilteredAndSorted() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const cat = document.getElementById('filter-category').value;
+      const cond = document.getElementById('filter-condition').value;
+
+      const filtered = inventory
+        .map((item, originalIndex) => ({ item, originalIndex }))
+        .filter(({ item }) => {
+          if (cat && item.Category !== cat) return false;
+          if (cond && item.Condition !== cond) return false;
+          if (lowStockOnly && item.Qty > item.Min_Qty_Alert) return false;
+          if (q) {
+            const haystack = [
+              item.Part_ID,
+              item.Category,
+              item.Value_or_Part_Number,
+              item.Package_Footprint,
+              item.Description,
+              item.Location,
+              item.Condition,
+              item.Source,
+              item.Project_Reserved,
+              item.Notes,
+              item.Remarks
+            ].join(' ').toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        });
+
+      const { key, dir } = sortState;
+      const mult = dir === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a.item[key];
+        const vb = b.item[key];
+        if (typeof va === 'number' && typeof vb === 'number') {
+          return (va - vb) * mult;
+        }
+        return String(va || '').localeCompare(String(vb || ''), undefined, { numeric: true, sensitivity: 'base' }) * mult;
+      });
+      return filtered;
+    }
+
+    function updateViewToggleButtons() {
+      document.querySelectorAll('.view-toggle-btn').forEach((btn) => {
+        const active = btn.dataset.view === viewStyle;
+        btn.className = active
+          ? 'view-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition cursor-pointer'
+          : 'view-toggle-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition cursor-pointer';
+      });
+    }
+
+    function renderTable() {
+      renderKPIs();
+      updateCategoryDropdown();
+      renderSortIndicators();
+      updateViewToggleButtons();
+
+      const rows = getFilteredAndSorted();
+      const tbody = document.getElementById('inventory-tbody');
+      const tableContainer = document.getElementById('table-view-container');
+      const gridContainer = document.getElementById('grid-view-container');
+      const compactContainer = document.getElementById('compact-view-container');
+      const emptyState = document.getElementById('empty-state');
+      const hasFilters =
+        document.getElementById('search-input').value.trim() !== '' ||
+        document.getElementById('filter-category').value !== '' ||
+        document.getElementById('filter-condition').value !== '' ||
+        lowStockOnly;
+
+      document.getElementById('btn-clear-search').classList.toggle('hidden', document.getElementById('search-input').value.trim() === '');
+      document.getElementById('btn-clear-filters').classList.toggle('hidden', !hasFilters);
+      document.getElementById('results-count').textContent = `Showing ${rows.length} of ${inventory.length} components`;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '';
+        gridContainer.innerHTML = '';
+        compactContainer.innerHTML = '';
+        tableContainer.classList.add('hidden');
+        gridContainer.classList.add('hidden');
+        compactContainer.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tableContainer.classList.toggle('hidden', viewStyle !== 'table');
+      gridContainer.classList.toggle('hidden', viewStyle !== 'grid');
+      compactContainer.classList.toggle('hidden', viewStyle !== 'compact');
+
+      if (viewStyle === 'grid') {
+        gridContainer.innerHTML = rows.map(({ item, originalIndex }) => {
+          const isLowStock = item.Qty <= item.Min_Qty_Alert;
+          const borderClass = isLowStock ? 'border-rose-500/40 bg-rose-950/15' : 'border-slate-800 bg-slate-950/70 hover:border-slate-700';
+          const photoArea = item.Photo
+            ? `<button type="button" data-action="view-photo" data-index="${originalIndex}" class="w-full h-36 bg-slate-950 overflow-hidden border-b border-slate-800/80 block cursor-pointer group" title="Click to zoom photo"><img src="${escapeHtml(item.Photo)}" alt="${escapeHtml(item.Value_or_Part_Number)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /></button>`
+            : `<div class="w-full h-24 bg-slate-950/80 border-b border-slate-800/80 flex items-center justify-center text-slate-700"><i class="fa-solid fa-microchip text-2xl"></i></div>`;
+          const datasheetLink = item.Datasheet_URL
+            ? `<a href="${escapeHtml(item.Datasheet_URL)}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-sky-400 hover:bg-sky-500/10 transition" title="Open Datasheet"><i class="fa-solid fa-file-pdf text-xs"></i></a>`
+            : '';
+
+          return `
+            <article class="rounded-xl border ${borderClass} overflow-hidden flex flex-col justify-between transition">
+              <div>
+                ${photoArea}
+                <div class="p-3.5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] font-semibold text-emerald-400">${escapeHtml(item.Part_ID)}</span>
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-slate-200">${escapeHtml(item.Location || '—')}</span>
+                  </div>
+                  <div>
+                    <div class="font-semibold text-white text-sm truncate" title="${escapeHtml(item.Value_or_Part_Number)}">${escapeHtml(item.Value_or_Part_Number)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(item.Category)}${item.Package_Footprint ? ` • <span class="font-mono">${escapeHtml(item.Package_Footprint)}</span>` : ''}</div>
+                  </div>
+                  ${item.Description ? `<p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.Description)}</p>` : ''}
+                  ${item.Remarks ? `<p class="text-[11px] text-amber-300/85 truncate" title="${escapeHtml(item.Remarks)}"><i class="fa-solid fa-comment-dots text-[9px] mr-1"></i>${escapeHtml(item.Remarks)}</p>` : ''}
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    ${getConditionBadge(item.Condition)}
+                    ${item.Project_Reserved ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[10px] font-medium"><i class="fa-solid fa-bookmark text-[8px]"></i>${escapeHtml(item.Project_Reserved)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="px-3.5 py-2.5 border-t border-slate-800/80 bg-slate-900/50 flex items-center justify-between gap-2">
+                <div class="inline-flex items-center rounded-lg border ${isLowStock ? 'border-rose-500/40 bg-rose-950/40' : 'border-slate-700 bg-slate-950'}">
+                  <button type="button" data-action="dec" data-index="${originalIndex}" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-l-lg transition cursor-pointer"><i class="fa-solid fa-minus text-[9px]"></i></button>
+                  <span class="min-w-[28px] px-1 text-center font-mono text-xs font-semibold ${isLowStock ? 'text-rose-300' : 'text-white'}">${item.Qty}</span>
+                  <button type="button" data-action="inc" data-index="${originalIndex}" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-r-lg transition cursor-pointer"><i class="fa-solid fa-plus text-[9px]"></i></button>
+                </div>
+                <span class="font-mono text-xs text-slate-300">₹${item.Unit_Price_INR.toFixed(2)}</span>
+                <div class="inline-flex items-center gap-0.5">
+                  ${datasheetLink}
+                  <button type="button" data-action="edit" data-index="${originalIndex}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square text-xs"></i></button>
+                  <button type="button" data-action="delete" data-index="${originalIndex}" class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Delete"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+        return;
+      }
+
+      if (viewStyle === 'compact') {
+        compactContainer.innerHTML = rows.map(({ item, originalIndex }) => {
+          const isLowStock = item.Qty <= item.Min_Qty_Alert;
+          const rowBg = isLowStock ? 'bg-rose-950/15 hover:bg-rose-950/25' : 'hover:bg-slate-800/40';
+          return `
+            <div class="${rowBg} px-4 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs transition-colors">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <span class="font-mono font-semibold text-emerald-400 shrink-0 w-20">${escapeHtml(item.Part_ID)}</span>
+                <span class="font-medium text-white truncate min-w-[100px]">${escapeHtml(item.Value_or_Part_Number)}</span>
+                <span class="text-slate-400 hidden md:inline truncate">${escapeHtml(item.Category)}</span>
+                <span class="font-mono text-slate-400 hidden lg:inline shrink-0">${escapeHtml(item.Package_Footprint || '—')}</span>
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-slate-300 shrink-0">${escapeHtml(item.Location || '—')}</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="inline-flex items-center rounded border ${isLowStock ? 'border-rose-500/40 bg-rose-950/40' : 'border-slate-700 bg-slate-950'}">
+                  <button type="button" data-action="dec" data-index="${originalIndex}" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-minus text-[9px]"></i></button>
+                  <span class="min-w-[26px] text-center font-mono font-semibold ${isLowStock ? 'text-rose-300' : 'text-white'}">${item.Qty}</span>
+                  <button type="button" data-action="inc" data-index="${originalIndex}" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-plus text-[9px]"></i></button>
+                </div>
+                <span class="font-mono text-slate-300 w-16 text-right hidden sm:inline">₹${item.Unit_Price_INR.toFixed(2)}</span>
+                <div class="inline-flex items-center gap-0.5">
+                  <button type="button" data-action="edit" data-index="${originalIndex}" class="w-7 h-7 rounded inline-flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                  <button type="button" data-action="delete" data-index="${originalIndex}" class="w-7 h-7 rounded inline-flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      tbody.innerHTML = rows.map(({ item, originalIndex }) => {
+        const isLowStock = item.Qty <= item.Min_Qty_Alert;
+        const rowBg = isLowStock ? 'bg-rose-950/15 hover:bg-rose-950/25' : 'hover:bg-slate-800/40';
+        const datasheetLink = item.Datasheet_URL
+          ? `<a href="${escapeHtml(item.Datasheet_URL)}" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 transition" title="Open Datasheet"><i class="fa-solid fa-file-pdf text-sm"></i></a>`
+          : '';
+        const thumbHtml = item.Photo
+          ? `<button type="button" data-action="view-photo" data-index="${originalIndex}" class="w-9 h-9 rounded-lg overflow-hidden border border-slate-700 hover:border-emerald-400 shrink-0 transition cursor-pointer bg-slate-950" title="Click to zoom photo"><img src="${escapeHtml(item.Photo)}" alt="${escapeHtml(item.Value_or_Part_Number)}" class="w-full h-full object-cover" /></button>`
+          : `<div class="w-9 h-9 rounded-lg border border-slate-800 bg-slate-950 flex items-center justify-center shrink-0 text-slate-700" title="No photo"><i class="fa-solid fa-image text-xs"></i></div>`;
+
+        return `
+          <tr class="${rowBg} transition-colors">
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-emerald-400 whitespace-nowrap">${escapeHtml(item.Part_ID)}</td>
+            <td class="px-3 py-3 text-slate-300 whitespace-nowrap">${escapeHtml(item.Category)}</td>
+            <td class="px-3 py-3">
+              <div class="flex items-start gap-2.5">
+                ${thumbHtml}
+                <div class="min-w-0">
+                  <div class="font-medium text-white">${escapeHtml(item.Value_or_Part_Number)}</div>
+                  ${item.Description ? `<div class="text-xs text-slate-400 truncate max-w-[230px]" title="${escapeHtml(item.Description)}">${escapeHtml(item.Description)}</div>` : ''}
+                  ${item.Notes ? `<div class="text-[11px] text-slate-500 italic truncate max-w-[230px]" title="Note: ${escapeHtml(item.Notes)}">${escapeHtml(item.Notes)}</div>` : ''}
+                  ${item.Remarks ? `<div class="text-[11px] text-amber-300/80 truncate max-w-[230px]" title="Remarks: ${escapeHtml(item.Remarks)}"><i class="fa-solid fa-comment-dots text-[9px] mr-1"></i>${escapeHtml(item.Remarks)}</div>` : ''}
+                </div>
+              </div>
+            </td>
+            <td class="px-3 py-3 font-mono text-xs text-slate-300 whitespace-nowrap">${escapeHtml(item.Package_Footprint || '—')}</td>
+            <td class="px-3 py-3 whitespace-nowrap">
+              <div class="flex flex-col items-center gap-1">
+                <div class="inline-flex items-center rounded-lg border ${isLowStock ? 'border-rose-500/40 bg-rose-950/40' : 'border-slate-700 bg-slate-950'}">
+                  <button type="button" data-action="dec" data-index="${originalIndex}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-l-lg transition cursor-pointer" title="Decrease quantity">
+                    <i class="fa-solid fa-minus text-[10px]"></i>
+                  </button>
+                  <span class="min-w-[34px] px-1.5 text-center font-mono text-xs font-semibold ${isLowStock ? 'text-rose-300' : 'text-white'}">${item.Qty}</span>
+                  <button type="button" data-action="inc" data-index="${originalIndex}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-r-lg transition cursor-pointer" title="Increase quantity">
+                    <i class="fa-solid fa-plus text-[10px]"></i>
+                  </button>
+                </div>
+                ${isLowStock ? `<span class="text-[10px] font-medium text-rose-400"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>Low (min ${item.Min_Qty_Alert})</span>` : `<span class="text-[10px] text-slate-500">min ${item.Min_Qty_Alert}</span>`}
+              </div>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-xs text-slate-200">${escapeHtml(item.Location || '—')}</span>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap">${getConditionBadge(item.Condition)}</td>
+            <td class="px-3 py-3 font-mono text-xs text-right text-slate-200 whitespace-nowrap">₹${item.Unit_Price_INR.toFixed(2)}</td>
+            <td class="px-3 py-3 text-xs">
+              ${item.Project_Reserved ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium mb-0.5"><i class="fa-solid fa-bookmark text-[9px]"></i>${escapeHtml(item.Project_Reserved)}</div>` : ''}
+              <div class="text-slate-400 truncate max-w-[140px]" title="${escapeHtml(item.Source)}">${escapeHtml(item.Source || '—')}</div>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center justify-end gap-1">
+                ${datasheetLink}
+                <button type="button" data-action="edit" data-index="${originalIndex}" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition cursor-pointer" title="Edit Component">
+                  <i class="fa-solid fa-pen-to-square text-sm"></i>
+                </button>
+                <button type="button" data-action="delete" data-index="${originalIndex}" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Delete Component">
+                  <i class="fa-solid fa-trash-can text-sm"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Add / Edit Modal Logic
+    // =========================================================================
+    function openPartModal(index = -1) {
+      const modal = document.getElementById('part-modal');
+      const form = document.getElementById('part-form');
+      form.reset();
+      updateCategoryDropdown();
+      document.getElementById('edit-index').value = String(index);
+
+      if (index >= 0 && inventory[index]) {
+        const item = inventory[index];
+        ensureCategoryExists(item.Category);
+        updateCategoryDropdown();
+        document.getElementById('modal-title').textContent = `Edit ${item.Part_ID}`;
+        document.getElementById('field-part-id').value = item.Part_ID;
+        document.getElementById('field-category').value = item.Category;
+        document.getElementById('field-value').value = item.Value_or_Part_Number;
+        document.getElementById('field-package').value = item.Package_Footprint;
+        document.getElementById('field-description').value = item.Description;
+        document.getElementById('field-qty').value = item.Qty;
+        document.getElementById('field-min-qty').value = item.Min_Qty_Alert;
+        document.getElementById('field-location').value = item.Location;
+        document.getElementById('field-condition').value = item.Condition;
+        document.getElementById('field-source').value = item.Source;
+        document.getElementById('field-price').value = item.Unit_Price_INR;
+        document.getElementById('field-project').value = item.Project_Reserved;
+        document.getElementById('field-datasheet').value = item.Datasheet_URL;
+        document.getElementById('field-notes').value = item.Notes;
+        document.getElementById('field-remarks').value = item.Remarks;
+        document.getElementById('field-photo-url').value = item.Photo && !item.Photo.startsWith('data:') ? item.Photo : '';
+        updateModalPhotoPreview(item.Photo);
+      } else {
+        document.getElementById('modal-title').textContent = 'Add New Component';
+        document.getElementById('field-part-id').value = suggestNextPartId();
+        document.getElementById('field-qty').value = 1;
+        document.getElementById('field-min-qty').value = 5;
+        document.getElementById('field-price').value = '0.00';
+        document.getElementById('field-condition').value = 'New';
+        document.getElementById('field-remarks').value = '';
+        document.getElementById('field-photo-url').value = '';
+        updateModalPhotoPreview('');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('field-category').focus();
+    }
+
+    function closePartModal() {
+      const modal = document.getElementById('part-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // Custom Category Management Modal
+    // =========================================================================
+    function renderCategoriesManager() {
+      const list = document.getElementById('categories-list');
+      if (categories.length === 0) {
+        list.innerHTML = `<li class="px-4 py-6 text-center text-sm text-slate-500">No categories yet. Add one above.</li>`;
+        return;
+      }
+      list.innerHTML = categories.map((cat, idx) => {
+        const count = inventory.filter((item) => item.Category === cat).length;
+        return `
+          <li class="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-900/70 transition">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="text-sm text-slate-100 font-medium truncate">${escapeHtml(cat)}</span>
+              <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">${count}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-cat-action="rename" data-cat-index="${idx}" class="w-7 h-7 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 flex items-center justify-center transition cursor-pointer" title="Rename category">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button type="button" data-cat-action="delete" data-cat-index="${idx}" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer" title="Delete category">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function openCategoriesModal() {
+      renderCategoriesManager();
+      const modal = document.getElementById('categories-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('new-category-input').focus();
+    }
+
+    function closeCategoriesModal() {
+      const modal = document.getElementById('categories-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // CSV Export & RFC-4180 Compliant CSV Import Parser
+    // =========================================================================
+    function escapeCsvField(value) {
+      const str = String(value ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function exportCSV() {
+      const lines = [CSV_HEADERS.join(',')];
+      inventory.forEach((item) => {
+        const row = CSV_HEADERS.map((key) => {
+          if (key === 'Unit_Price_INR') return escapeCsvField(Number(item[key] || 0).toFixed(2));
+          if (key === 'Photo_URL') {
+            // Omit huge base64 data URLs from CSV to keep spreadsheets clean
+            return escapeCsvField(item.Photo && !item.Photo.startsWith('data:') ? item.Photo : '');
+          }
+          return escapeCsvField(item[key]);
+        });
+        lines.push(row.join(','));
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      a.download = `electronics_inventory_${dateStamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${inventory.length} components to CSV`, 'success');
+    }
+
+    function parseCSVText(text) {
+      const rows = [];
+      let currentRow = [];
+      let currentField = '';
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (insideQuotes) {
+          if (ch === '"' && next === '"') {
+            currentField += '"';
+            i++;
+          } else if (ch === '"') {
+            insideQuotes = false;
+          } else {
+            currentField += ch;
+          }
+        } else {
+          if (ch === '"') {
+            insideQuotes = true;
+          } else if (ch === ',') {
+            currentRow.push(currentField);
+            currentField = '';
+          } else if (ch === '\r' && next === '\n') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+          } else {
+            currentField += ch;
+          }
+        }
+      }
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+      }
+
+      if (rows.length < 2) return [];
+      const headers = rows[0].map((h) => h.trim());
+      const items = [];
+
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (row.length === 1 && row[0].trim() === '') continue;
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = row[idx] !== undefined ? row[idx] : '';
+        });
+        if (obj.Part_ID || obj.Value_or_Part_Number) {
+          items.push(normalizeItem(obj));
+        }
+      }
+      return items;
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    document.getElementById('btn-add-part').addEventListener('click', () => openPartModal(-1));
+    document.getElementById('btn-close-modal').addEventListener('click', closePartModal);
+    document.getElementById('btn-cancel-modal').addEventListener('click', closePartModal);
+
+    document.getElementById('part-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'part-modal') closePartModal();
+    });
+
+    document.getElementById('part-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editIndex = parseInt(document.getElementById('edit-index').value, 10);
+      const urlInput = document.getElementById('field-photo-url').value.trim();
+      const finalPhoto = currentModalPhoto || urlInput;
+      const item = normalizeItem({
+        Part_ID: document.getElementById('field-part-id').value,
+        Category: document.getElementById('field-category').value,
+        Value_or_Part_Number: document.getElementById('field-value').value,
+        Package_Footprint: document.getElementById('field-package').value,
+        Description: document.getElementById('field-description').value,
+        Qty: document.getElementById('field-qty').value,
+        Min_Qty_Alert: document.getElementById('field-min-qty').value,
+        Location: document.getElementById('field-location').value,
+        Condition: document.getElementById('field-condition').value,
+        Source: document.getElementById('field-source').value,
+        Unit_Price_INR: document.getElementById('field-price').value,
+        Project_Reserved: document.getElementById('field-project').value,
+        Datasheet_URL: document.getElementById('field-datasheet').value,
+        Notes: document.getElementById('field-notes').value,
+        Remarks: document.getElementById('field-remarks').value,
+        Photo: finalPhoto
+      });
+      ensureCategoryExists(item.Category);
+
+      if (editIndex >= 0 && inventory[editIndex]) {
+        inventory[editIndex] = item;
+        showToast(`Updated ${item.Part_ID}`, 'success');
+      } else {
+        inventory.push(item);
+        showToast(`Added ${item.Part_ID} (${item.Value_or_Part_Number})`, 'success');
+      }
+      saveInventory();
+      closePartModal();
+      renderTable();
+    });
+
+    // Photo upload, URL input & remove handlers
+    document.getElementById('btn-upload-photo').addEventListener('click', () => {
+      document.getElementById('photo-file-input').click();
+    });
+
+    document.getElementById('photo-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 400, 0.75);
+        document.getElementById('field-photo-url').value = '';
+        updateModalPhotoPreview(compressed);
+        showToast('Photo attached & compressed', 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not process image file', 'error');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('field-photo-url').addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (val) {
+        updateModalPhotoPreview(val);
+      } else if (!currentModalPhoto.startsWith('data:')) {
+        updateModalPhotoPreview('');
+      }
+    });
+
+    document.getElementById('btn-remove-photo').addEventListener('click', () => {
+      document.getElementById('field-photo-url').value = '';
+      updateModalPhotoPreview('');
+    });
+
+    // Lightbox close handlers
+    document.getElementById('btn-close-lightbox').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox-modal') closeLightbox();
+    });
+
+    // Category Manager handlers
+    document.getElementById('btn-manage-categories').addEventListener('click', openCategoriesModal);
+    document.getElementById('btn-quick-add-cat').addEventListener('click', openCategoriesModal);
+    document.getElementById('btn-close-categories').addEventListener('click', closeCategoriesModal);
+    document.getElementById('categories-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'categories-modal') closeCategoriesModal();
+    });
+
+    document.getElementById('add-category-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('new-category-input');
+      const name = input.value.trim();
+      if (!name) return;
+      if (categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+        showToast(`Category "${name}" already exists`, 'warning');
+        return;
+      }
+      categories.push(name);
+      saveCategories();
+      updateCategoryDropdown();
+      renderCategoriesManager();
+      input.value = '';
+      showToast(`Added category "${name}"`, 'success');
+    });
+
+    document.getElementById('categories-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cat-action]');
+      if (!btn) return;
+      const idx = parseInt(btn.dataset.catIndex, 10);
+      const oldName = categories[idx];
+      if (!oldName) return;
+
+      if (btn.dataset.catAction === 'rename') {
+        const li = btn.closest('li');
+        li.innerHTML = `
+          <form class="flex items-center gap-2 w-full" data-rename-idx="${idx}">
+            <input type="text" required value="${escapeHtml(oldName)}" class="flex-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-emerald-500/60 text-sm text-white outline-none" />
+            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer">Save</button>
+            <button type="button" data-cancel-rename="true" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer">Cancel</button>
+          </form>
+        `;
+        li.querySelector('input').focus();
+        li.querySelector('button[data-cancel-rename]').onclick = renderCategoriesManager;
+        li.querySelector('form').onsubmit = (ev) => {
+          ev.preventDefault();
+          const newName = ev.target.querySelector('input').value.trim();
+          if (!newName || newName === oldName) {
+            renderCategoriesManager();
+            return;
+          }
+          if (categories.some((c, i) => i !== idx && c.toLowerCase() === newName.toLowerCase())) {
+            showToast(`Category "${newName}" already exists`, 'warning');
+            return;
+          }
+          categories[idx] = newName;
+          let updatedCount = 0;
+          inventory.forEach((item) => {
+            if (item.Category === oldName) {
+              item.Category = newName;
+              updatedCount++;
+            }
+          });
+          saveCategories();
+          saveInventory();
+          renderTable();
+          renderCategoriesManager();
+          showToast(`Renamed "${oldName}" → "${newName}" (${updatedCount} updated)`, 'success');
+        };
+      } else if (btn.dataset.catAction === 'delete') {
+        const usedCount = inventory.filter((item) => item.Category === oldName).length;
+        const msg = usedCount > 0
+          ? `"${oldName}" is used by ${usedCount} component(s). They will be reassigned to "Uncategorized".`
+          : `Delete the category "${oldName}"?`;
+        openConfirmModal(
+          `Delete "${oldName}"?`,
+          msg,
+          () => {
+            categories.splice(idx, 1);
+            if (usedCount > 0) {
+              ensureCategoryExists('Uncategorized');
+              inventory.forEach((item) => {
+                if (item.Category === oldName) item.Category = 'Uncategorized';
+              });
+              saveInventory();
+            }
+            saveCategories();
+            updateCategoryDropdown();
+            renderCategoriesManager();
+            renderTable();
+            showToast(`Deleted category "${oldName}"`, 'warning');
+          },
+          'Delete'
+        );
+      }
+    });
+
+    // Delegated inventory actions across Table, Card Grid & Compact List views
+    function handleInventoryAction(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const index = parseInt(btn.dataset.index, 10);
+      const item = inventory[index];
+      if (!item) return;
+
+      if (action === 'view-photo') {
+        openLightbox(item.Photo, `${item.Part_ID} — ${item.Value_or_Part_Number}`, `${item.Category} • ${item.Package_Footprint || 'No package'}`);
+      } else if (action === 'inc') {
+        item.Qty += 1;
+        saveInventory();
+        renderTable();
+      } else if (action === 'dec') {
+        if (item.Qty > 0) {
+          item.Qty -= 1;
+          saveInventory();
+          renderTable();
+        }
+      } else if (action === 'edit') {
+        openPartModal(index);
+      } else if (action === 'delete') {
+        openConfirmModal(
+          `Delete ${item.Part_ID}?`,
+          `Are you sure you want to remove "${item.Value_or_Part_Number}" (${item.Category}) from your inventory?`,
+          () => {
+            inventory.splice(index, 1);
+            saveInventory();
+            renderTable();
+            showToast(`Deleted ${item.Part_ID}`, 'warning');
+          },
+          'Delete'
+        );
+      }
+    }
+
+    document.getElementById('inventory-tbody').addEventListener('click', handleInventoryAction);
+    document.getElementById('grid-view-container').addEventListener('click', handleInventoryAction);
+    document.getElementById('compact-view-container').addEventListener('click', handleInventoryAction);
+
+    // View style toggle buttons
+    document.querySelectorAll('.view-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        viewStyle = btn.dataset.view;
+        localStorage.setItem(VIEW_STORAGE_KEY, viewStyle);
+        renderTable();
+      });
+    });
+
+    // Search & filter events
+    document.getElementById('search-input').addEventListener('input', renderTable);
+    document.getElementById('filter-category').addEventListener('change', renderTable);
+    document.getElementById('filter-condition').addEventListener('change', renderTable);
+
+    document.getElementById('btn-clear-search').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      renderTable();
+    });
+
+    document.getElementById('btn-filter-low-stock').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      lowStockOnly = !lowStockOnly;
+      btn.dataset.active = String(lowStockOnly);
+      if (lowStockOnly) {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-rose-500/60 bg-rose-500/15 text-sm font-medium text-rose-300 transition whitespace-nowrap cursor-pointer';
+      } else {
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-700/80 bg-slate-950 text-sm font-medium text-slate-300 hover:border-rose-500/50 hover:text-rose-300 transition whitespace-nowrap cursor-pointer';
+      }
+      renderTable();
+    });
+
+    document.getElementById('btn-clear-filters').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-category').value = '';
+      document.getElementById('filter-condition').value = '';
+      lowStockOnly = false;
+      const btn = document.getElementById('btn-filter-low-stock');
+      btn.dataset.active = 'false';
+      btn.className = 'inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-700/80 bg-slate-950 text-sm font-medium text-slate-300 hover:border-rose-500/50 hover:text-rose-300 transition whitespace-nowrap cursor-pointer';
+      renderTable();
+    });
+
+    // Column sorting
+    document.querySelectorAll('.sort-header').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (sortState.key === key) {
+          sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortState.key = key;
+          sortState.dir = 'asc';
+        }
+        renderTable();
+      });
+    });
+
+    // Export / Import / Reset Demo
+    document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+    document.getElementById('btn-import-csv').addEventListener('click', () => {
+      document.getElementById('csv-file-input').click();
+    });
+
+    document.getElementById('csv-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const imported = parseCSVText(event.target.result);
+          if (imported.length === 0) {
+            showToast('No valid rows found in CSV file', 'warning');
+            return;
+          }
+          openImportChoiceModal(
+            imported.length,
+            () => {
+              inventory = inventory.concat(imported);
+              saveInventory();
+              renderTable();
+              showToast(`Merged ${imported.length} components`, 'success');
+            },
+            () => {
+              inventory = imported;
+              saveInventory();
+              renderTable();
+              showToast(`Replaced inventory with ${imported.length} components`, 'info');
+            }
+          );
+        } catch (err) {
+          console.error('CSV import error:', err);
+          showToast('Failed to parse CSV file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      openConfirmModal(
+        'Reset to Demo Data?',
+        'This will replace your current local inventory with the 6 sample electronics components.',
+        () => {
+          inventory = DEMO_DATA.map(normalizeItem);
+          saveInventory();
+          renderTable();
+          showToast('Reset inventory to demo sample data', 'info');
+        },
+        'Reset Data'
+      );
+    });
+
+    // Confirmation modal buttons
+    document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+      closeConfirmModal();
+    });
+    document.getElementById('confirm-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'confirm-modal') closeConfirmModal();
+    });
+
+    // Keyboard shortcut: Escape closes modals
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closePartModal();
+        closeConfirmModal();
+        closeLightbox();
+        closeCategoriesModal();
+        closeSheetsModal();
+      }
+    });
+
+    // =========================================================================
+    // Google Sheets Sync (via Apps Script Web App)
+    // =========================================================================
+    function getSheetsUrl() {
+      return (localStorage.getItem(SHEETS_URL_STORAGE_KEY) || '').trim();
+    }
+
+    function setSheetsStatus(msg, colorClass = 'text-slate-400') {
+      const el = document.getElementById('sheets-sync-status');
+      el.className = `text-xs pt-2 border-t border-slate-800 ${colorClass}`;
+      el.textContent = msg;
+    }
+
+    function openSheetsModal() {
+      document.getElementById('sheets-url-input').value = getSheetsUrl();
+      const modal = document.getElementById('sheets-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSheetsModal() {
+      const modal = document.getElementById('sheets-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function pullFromGoogleSheet() {
+      const url = document.getElementById('sheets-url-input').value.trim();
+      if (!url) {
+        showToast('Paste your Apps Script Web App URL first', 'warning');
+        return;
+      }
+      localStorage.setItem(SHEETS_URL_STORAGE_KEY, url);
+      setSheetsStatus('Pulling data from Google Sheets...', 'text-sky-400');
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('Expected an array of inventory rows');
+        inventory = data.map(normalizeItem);
+        inventory.forEach((item) => ensureCategoryExists(item.Category));
+        saveInventory();
+        renderTable();
+        setSheetsStatus(`Pulled ${inventory.length} component(s) at ${new Date().toLocaleTimeString()}`, 'text-emerald-400');
+        showToast(`Pulled ${inventory.length} components from Google Sheets`, 'success');
+      } catch (err) {
+        console.error('Sheets pull error:', err);
+        setSheetsStatus(`Pull failed: ${err.message}`, 'text-rose-400');
+        showToast('Failed to pull from Google Sheets', 'error');
+      }
+    }
+
+    async function pushToGoogleSheet() {
+      const url = document.getElementById('sheets-url-input').value.trim();
+      if (!url) {
+        showToast('Paste your Apps Script Web App URL first', 'warning');
+        return;
+      }
+      localStorage.setItem(SHEETS_URL_STORAGE_KEY, url);
+      setSheetsStatus('Pushing data to Google Sheets...', 'text-sky-400');
+      try {
+        const payload = inventory.map((item) => ({
+          ...item,
+          // Keep Google Sheet cells clean by skipping base64 image blobs
+          Photo_URL: item.Photo && !item.Photo.startsWith('data:') ? item.Photo : ''
+        }));
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ headers: CSV_HEADERS, rows: payload })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setSheetsStatus(`Pushed ${inventory.length} component(s) at ${new Date().toLocaleTimeString()}`, 'text-emerald-400');
+        showToast(`Pushed ${inventory.length} components to Google Sheets`, 'success');
+      } catch (err) {
+        console.error('Sheets push error:', err);
+        setSheetsStatus(`Push failed: ${err.message}`, 'text-rose-400');
+        showToast('Failed to push to Google Sheets', 'error');
+      }
+    }
+
+    document.getElementById('btn-sheets-sync').addEventListener('click', openSheetsModal);
+    document.getElementById('btn-close-sheets').addEventListener('click', closeSheetsModal);
+    document.getElementById('sheets-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'sheets-modal') closeSheetsModal();
+    });
+    document.getElementById('btn-sheets-save-url').addEventListener('click', () => {
+      const url = document.getElementById('sheets-url-input').value.trim();
+      localStorage.setItem(SHEETS_URL_STORAGE_KEY, url);
+      setSheetsStatus(url ? 'URL saved locally.' : 'URL cleared.', 'text-emerald-400');
+      showToast('Google Sheets URL saved', 'success');
+    });
+    document.getElementById('btn-sheets-pull').addEventListener('click', pullFromGoogleSheet);
+    document.getElementById('btn-sheets-push').addEventListener('click', pushToGoogleSheet);
+
+    // Initialize App
+    loadCategories();
+    loadInventory();
+    renderTable();
+  </script>
+</body>
+</html>
