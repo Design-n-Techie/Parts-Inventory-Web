@@ -731,6 +731,7 @@
     let inventory = [];
     let categories = [];
     let currentModalPhoto = '';
+    let pendingPhotoDataUrl = '';
     let viewStyle = localStorage.getItem(VIEW_STORAGE_KEY) || 'table';
     let sortState = { key: 'Part_ID', dir: 'asc' };
     let lowStockOnly = false;
@@ -1343,6 +1344,7 @@
       const modal = document.getElementById('part-modal');
       const form = document.getElementById('part-form');
       form.reset();
+      pendingPhotoDataUrl = '';
       updateCategoryDropdown();
       document.getElementById('edit-index').value = String(index);
 
@@ -1386,6 +1388,7 @@
     }
 
     function closePartModal() {
+      pendingPhotoDataUrl = '';
       const modal = document.getElementById('part-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -1530,31 +1533,50 @@
         headers.forEach((h, idx) => {
           obj[h] = row[idx] !== undefined ? row[idx] : '';
         });
-        if (obj.Part_ID || obj.Value_or_Part_Number) {
-          items.push(normalizeItem(obj));
+    document.getElementById('part-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalSubmitHtml = submitBtn.innerHTML;
+      const editIndex = parseInt(document.getElementById('edit-index').value, 10);
+      const partId = document.getElementById('field-part-id').value.trim();
+      const urlInput = document.getElementById('field-photo-url').value.trim();
+      let finalPhoto = currentModalPhoto || urlInput;
+
+      // Upload pending photo to Google Drive ONLY when Save Component is clicked
+      const sheetsUrl = getSheetsUrl();
+      if (pendingPhotoDataUrl && sheetsUrl) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Uploading photo...`;
+        try {
+          const safeName = `${partId || 'part'}_${Date.now()}.jpg`;
+          const res = await fetch(sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'uploadImage',
+              fileName: safeName,
+              mimeType: 'image/jpeg',
+              dataUrl: pendingPhotoDataUrl
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const result = await res.json();
+          if (!result.ok || !result.url) throw new Error(result.error || 'No URL returned');
+          finalPhoto = result.url;
+          document.getElementById('field-photo-url').value = result.url;
+          showToast('Photo uploaded to Google Drive!', 'success');
+        } catch (err) {
+          console.error('Drive upload error on save:', err);
+          showToast('Drive upload failed — saving photo locally instead', 'warning');
+          finalPhoto = pendingPhotoDataUrl;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalSubmitHtml;
         }
       }
-      return items;
-    }
 
-    // =========================================================================
-    // Event Listeners
-    // =========================================================================
-    document.getElementById('btn-add-part').addEventListener('click', () => openPartModal(-1));
-    document.getElementById('btn-close-modal').addEventListener('click', closePartModal);
-    document.getElementById('btn-cancel-modal').addEventListener('click', closePartModal);
-
-    document.getElementById('part-modal').addEventListener('click', (e) => {
-      if (e.target.id === 'part-modal') closePartModal();
-    });
-
-    document.getElementById('part-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const editIndex = parseInt(document.getElementById('edit-index').value, 10);
-      const urlInput = document.getElementById('field-photo-url').value.trim();
-      const finalPhoto = currentModalPhoto || urlInput;
       const item = normalizeItem({
-        Part_ID: document.getElementById('field-part-id').value,
+        Part_ID: partId,
         Category: document.getElementById('field-category').value,
         Value_or_Part_Number: document.getElementById('field-value').value,
         Package_Footprint: document.getElementById('field-package').value,
@@ -1580,48 +1602,29 @@
         inventory.push(item);
         showToast(`Added ${item.Part_ID} (${item.Value_or_Part_Number})`, 'success');
       }
+      pendingPhotoDataUrl = '';
       saveInventory();
       closePartModal();
       renderTable();
     });
 
-    // Photo upload, URL input & remove handlers
+    // Photo selection: compress & preview locally (uploads to Drive only on Save)
     async function handleSelectedPhotoFile(e) {
       const file = e.target.files[0];
       if (!file) return;
       try {
         const compressed = await compressImageFile(file, 400, 0.75);
+        pendingPhotoDataUrl = compressed;
+        document.getElementById('field-photo-url').value = '';
+        updateModalPhotoPreview(compressed);
         const sheetsUrl = getSheetsUrl();
-
-        // If Google Sheets Web App URL is configured, upload directly to Google Drive
-        if (sheetsUrl) {
-          showToast('Uploading photo to Google Drive...', 'info');
-          const partId = document.getElementById('field-part-id').value.trim() || 'part';
-          const safeName = `${partId}_${Date.now()}.jpg`;
-          const res = await fetch(sheetsUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'uploadImage',
-              fileName: safeName,
-              mimeType: 'image/jpeg',
-              dataUrl: compressed
-            })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const result = await res.json();
-          if (!result.ok || !result.url) throw new Error(result.error || 'No URL returned');
-          document.getElementById('field-photo-url').value = result.url;
-          updateModalPhotoPreview(result.url);
-          showToast('Photo uploaded to Google Drive!', 'success');
-        } else {
-          document.getElementById('field-photo-url').value = '';
-          updateModalPhotoPreview(compressed);
-          showToast('Photo attached & compressed locally', 'info');
-        }
+        showToast(
+          sheetsUrl ? 'Photo ready — will upload to Drive on Save' : 'Photo attached & compressed locally',
+          'info'
+        );
       } catch (err) {
         console.error(err);
-        showToast('Could not upload photo — check Apps Script', 'error');
+        showToast('Could not process selected photo', 'error');
       }
       e.target.value = '';
     }
@@ -1754,6 +1757,7 @@ Return ONLY valid JSON matching the schema.`;
     });
 
     document.getElementById('btn-remove-photo').addEventListener('click', () => {
+      pendingPhotoDataUrl = '';
       document.getElementById('field-photo-url').value = '';
       updateModalPhotoPreview('');
     });
