@@ -123,6 +123,11 @@
           <span class="hidden sm:inline">Clear All</span>
         </button>
 
+        <button id="btn-home-scan-ai" type="button" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 transition cursor-pointer" title="Take or upload a photo and extract component details with AI">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+          <span>Scan with AI</span>
+        </button>
+
         <button id="btn-add-part" type="button" class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm shadow-emerald-500/20 transition cursor-pointer">
           <i class="fa-solid fa-plus"></i>
           <span>Add Component</span>
@@ -429,14 +434,24 @@
               </div>
               <div class="flex-1 space-y-2 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
+                  <button id="btn-take-photo" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-medium text-emerald-300 transition cursor-pointer" title="Open camera on mobile">
+                    <i class="fa-solid fa-camera text-emerald-400"></i>
+                    <span>Take Photo</span>
+                  </button>
+                  <button id="btn-scan-ai" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/40 text-xs font-medium text-indigo-300 transition cursor-pointer" title="Take or upload a photo and extract component details with AI">
+                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+                    <span>Scan with AI</span>
+                  </button>
                   <button id="btn-upload-photo" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition cursor-pointer">
-                    <i class="fa-solid fa-upload text-emerald-400"></i>
+                    <i class="fa-solid fa-upload text-sky-400"></i>
                     <span>Upload Image</span>
                   </button>
                   <button id="btn-remove-photo" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-xs font-medium text-rose-300 transition cursor-pointer">
                     <i class="fa-solid fa-trash-can"></i>
                     <span>Remove</span>
                   </button>
+                  <input id="photo-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <input id="photo-ai-input" type="file" accept="image/*" capture="environment" class="hidden" />
                   <input id="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
                 </div>
                 <input id="field-photo-url" type="url" placeholder="Or paste image URL (https://...)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none" />
@@ -552,6 +567,12 @@
           <input id="sheets-autosync-toggle" type="checkbox" class="w-4 h-4 accent-emerald-500 cursor-pointer" />
         </label>
 
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1" for="gemini-api-key-input">Gemini API Key (for AI Photo Scan)</label>
+          <input id="gemini-api-key-input" type="password" placeholder="AIza... (optional for live GitHub Pages)" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 outline-none" />
+          <p class="text-[11px] text-slate-500 mt-1">Stored only in your browser. Get a free key from <span class="text-slate-300">Google AI Studio</span> to extract component data from photos on mobile.</p>
+        </div>
+
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <button id="btn-sheets-save-url" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200 transition cursor-pointer">
             Save URL
@@ -665,7 +686,7 @@
     const AUTOSYNC_STORAGE_KEY = 'partvault_sheets_autosync_v1';
     const THEME_STORAGE_KEY = 'partvault_theme_v1';
     const BOM_PROJECTS_STORAGE_KEY = 'partvault_bom_projects_v1';
-
+    const GEMINI_KEY_STORAGE_KEY = 'partvault_gemini_api_key_v1';
     const CSV_HEADERS = [
       'Part_ID',
       'Category',
@@ -1565,11 +1586,7 @@
     });
 
     // Photo upload, URL input & remove handlers
-    document.getElementById('btn-upload-photo').addEventListener('click', () => {
-      document.getElementById('photo-file-input').click();
-    });
-
-    document.getElementById('photo-file-input').addEventListener('change', async (e) => {
+    async function handleSelectedPhotoFile(e) {
       const file = e.target.files[0];
       if (!file) return;
       try {
@@ -1607,14 +1624,132 @@
         showToast('Could not upload photo — check Apps Script', 'error');
       }
       e.target.value = '';
+    }
+
+    document.getElementById('btn-take-photo').addEventListener('click', () => {
+      document.getElementById('photo-camera-input').click();
     });
 
-    document.getElementById('field-photo-url').addEventListener('input', (e) => {
-      const val = e.target.value.trim();
-      if (val) {
-        updateModalPhotoPreview(val);
-      } else if (!currentModalPhoto.startsWith('data:')) {
-        updateModalPhotoPreview('');
+    document.getElementById('btn-scan-ai').addEventListener('click', () => {
+      document.getElementById('photo-ai-input').click();
+    });
+
+    // Home page quick-launch: open Add Component modal and immediately trigger AI photo scan
+    document.getElementById('btn-home-scan-ai').addEventListener('click', () => {
+      openPartModal(-1);
+      document.getElementById('photo-ai-input').click();
+    });
+
+    document.getElementById('btn-upload-photo').addEventListener('click', () => {
+      document.getElementById('photo-file-input').click();
+    });
+
+    document.getElementById('photo-camera-input').addEventListener('change', handleSelectedPhotoFile);
+    document.getElementById('photo-file-input').addEventListener('change', handleSelectedPhotoFile);
+
+    // AI Image-to-Data Extraction using Gemini (gemini-3-flash-preview)
+    async function extractComponentDataFromImage(dataUrl) {
+      const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE_KEY) || '').trim();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const base64Data = dataUrl.split(',')[1];
+      const mimeType = (dataUrl.match(/data:(.*?);base64/) || [])[1] || 'image/jpeg';
+
+      const prompt = `Analyze this electronics component photo (or its label/packaging). Extract accurate inventory fields.
+Allowed categories (pick the closest or suggest a concise one): ${categories.join(', ')}.
+Return ONLY valid JSON matching the schema.`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              Category: { type: 'STRING' },
+              Value_or_Part_Number: { type: 'STRING' },
+              Package_Footprint: { type: 'STRING' },
+              Description: { type: 'STRING' },
+              Condition: { type: 'STRING' },
+              Notes: { type: 'STRING' }
+            }
+          }
+        }
+      };
+
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`API ${res.status}: ${errText}`);
+      }
+
+      const result = await res.json();
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('No data extracted from image');
+      return JSON.parse(text);
+    }
+
+    document.getElementById('photo-ai-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const scanBtn = document.getElementById('btn-scan-ai');
+      const originalHtml = scanBtn.innerHTML;
+      scanBtn.disabled = true;
+      scanBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-indigo-400"></i><span>Scanning...</span>`;
+
+      try {
+        // Higher resolution for reading tiny IC/SMD markings
+        const scanDataUrl = await compressImageFile(file, 960, 0.85);
+        showToast('Extracting component details with AI...', 'info');
+
+        const extracted = await extractComponentDataFromImage(scanDataUrl);
+
+        if (extracted.Category) {
+          ensureCategoryExists(extracted.Category);
+          updateCategoryDropdown();
+          document.getElementById('field-category').value = extracted.Category;
+        }
+        if (extracted.Value_or_Part_Number) {
+          document.getElementById('field-value').value = extracted.Value_or_Part_Number;
+        }
+        if (extracted.Package_Footprint) {
+          document.getElementById('field-package').value = extracted.Package_Footprint;
+        }
+        if (extracted.Description) {
+          document.getElementById('field-description').value = extracted.Description;
+        }
+        if (extracted.Condition) {
+          const condSelect = document.getElementById('field-condition');
+          const match = Array.from(condSelect.options).find(
+            (o) => o.value.toLowerCase() === extracted.Condition.toLowerCase()
+          );
+          if (match) condSelect.value = match.value;
+        }
+        if (extracted.Notes) {
+          document.getElementById('field-notes').value = extracted.Notes;
+        }
+
+        // Also attach the compressed photo (uploads to Drive if configured)
+        await handleSelectedPhotoFile({ target: { files: [file], value: '' } });
+        showToast(`Extracted: ${extracted.Value_or_Part_Number || 'Component details'}`, 'success');
+      } catch (err) {
+        console.error('AI scan error:', err);
+        showToast('AI scan failed — add your Gemini API key in Sheets Sync', 'error');
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.innerHTML = originalHtml;
+        e.target.value = '';
       }
     });
 
@@ -1916,6 +2051,7 @@
     function openSheetsModal() {
       document.getElementById('sheets-url-input').value = getSheetsUrl();
       document.getElementById('sheets-autosync-toggle').checked = isAutoSyncEnabled();
+      document.getElementById('gemini-api-key-input').value = localStorage.getItem(GEMINI_KEY_STORAGE_KEY) || '';
       const modal = document.getElementById('sheets-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -2334,9 +2470,11 @@
     });
     document.getElementById('btn-sheets-save-url').addEventListener('click', () => {
       const url = document.getElementById('sheets-url-input').value.trim();
+      const geminiKey = document.getElementById('gemini-api-key-input').value.trim();
       localStorage.setItem(SHEETS_URL_STORAGE_KEY, url);
-      setSheetsStatus(url ? 'URL saved locally.' : 'URL cleared.', 'text-emerald-400');
-      showToast('Google Sheets URL saved', 'success');
+      localStorage.setItem(GEMINI_KEY_STORAGE_KEY, geminiKey);
+      setSheetsStatus(url ? 'Settings saved locally.' : 'Settings saved (URL cleared).', 'text-emerald-400');
+      showToast('Sync & AI settings saved', 'success');
     });
     document.getElementById('btn-sheets-pull').addEventListener('click', pullFromGoogleSheet);
     document.getElementById('btn-sheets-push').addEventListener('click', pushToGoogleSheet);
