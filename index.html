@@ -525,6 +525,46 @@
     const CATEGORIES_STORAGE_KEY = 'partvault_custom_categories_v1';
     const VIEW_STORAGE_KEY = 'partvault_view_style_v1';
     const SHEETS_URL_STORAGE_KEY = 'partvault_sheets_webapp_url_v1';
+
+    const CSV_HEADERS = [
+      'Part_ID',
+      'Category',
+      'Value_or_Part_Number',
+      'Package_Footprint',
+      'Description',
+      'Qty',
+      'Min_Qty_Alert',
+      'Location',
+      'Condition',
+      'Source',
+      'Unit_Price_INR',
+      'Project_Reserved',
+      'Datasheet_URL',
+      'Notes',
+      'Remarks',
+      'Photo_URL'
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      'Resistor',
+      'Capacitor',
+      'Inductor',
+      'Diode',
+      'Transistor',
+      'MOSFET',
+      'IC',
+      'Microcontroller',
+      'Voltage Regulator',
+      'Connector',
+      'Module',
+      'Sensor',
+      'Hardware',
+      'Uncategorized'
+    ];
+
+    const DEMO_DATA = [
+      {
+        Part_ID: 'CMP-0001',
         Category: 'Resistor',
         Value_or_Part_Number: '10k',
         Package_Footprint: '0603',
